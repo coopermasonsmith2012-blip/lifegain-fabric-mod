@@ -1,24 +1,54 @@
 package com.example;
 
 import net.fabricmc.api.ModInitializer;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.minecraft.entity.attribute.EntityAttributeInstance;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.item.Items;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
 
 public class ExampleMod implements ModInitializer {
-	public static final String MOD_ID = "modid";
+    // 25 hearts max = 50 health points. 3 hearts min = 6 health points.
+    public static final double MAX_HEALTH = 50.0; 
+    public static final double MIN_HEALTH = 6.0;  
 
-	// This logger is used to write text to the console and the log file.
-	// It is considered best practice to use your mod id as the logger's name.
-	// That way, it's clear which mod wrote info, warnings, and errors.
-	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    @Override
+    public void onInitialize() {
+        // Keeps player health values accurate when they respawn
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            EntityAttributeInstance oldMax = oldPlayer.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
+            EntityAttributeInstance newMax = newPlayer.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
+            
+            if (oldMax != null && newMax != null) {
+                newMax.setBaseValue(oldMax.getBaseValue());
+                newPlayer.setHealth((float) oldMax.getBaseValue());
+            }
+        });
+    }
 
-	@Override
-	public void onInitialize() {
-		// This code runs as soon as Minecraft is in a mod-load-ready state.
-		// However, some things (like resources) may still be uninitialized.
-		// Proceed with mild caution.
+    // Call this method whenever a player kills another player
+    public static void transferHeart(ServerPlayerEntity killer, ServerPlayerEntity victim) {
+        EntityAttributeInstance victimMax = victim.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
+        EntityAttributeInstance killerMax = killer.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
 
-		LOGGER.info("Hello Fabric world!");
-	}
+        if (victimMax == null || killerMax == null) return;
+
+        // Stop if victim is already at the 3-heart limit
+        if (victimMax.getBaseValue() <= MIN_HEALTH) {
+            killer.sendMessage(Text.literal("This player is at the minimum heart limit!"), false);
+            return;
+        }
+
+        // Steal 1 heart (2 health points)
+        victimMax.setBaseValue(victimMax.getBaseValue() - 2.0);
+
+        if (killerMax.getBaseValue() < MAX_HEALTH) {
+            killerMax.setBaseValue(Math.min(MAX_HEALTH, killerMax.getBaseValue() + 2.0));
+        } else {
+            // Drop a physical heart item if killer is maxed out
+            killer.sendMessage(Text.literal("Max hearts reached! Dropping heart item instead."));
+            victim.dropItem(Items.NETHER_STAR, false); 
+        }
+    }
 }
