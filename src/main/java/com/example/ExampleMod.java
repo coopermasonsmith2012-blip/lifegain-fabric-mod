@@ -47,7 +47,7 @@ public class ExampleMod implements ModInitializer {
             killerMax.setBaseValue(Math.min(MAX_HEALTH, killerMax.getBaseValue() + 2.0));
         } else {
             // Drop a physical heart item if killer is maxed out
-            killer.sendMessage(Text.literal("Max hearts reached! Dropping heart item instead."));
+            killer.sendMessage(Text.literal("Max hearts reached! Dropping heart item instead."), false);
             victim.dropItem(Items.NETHER_STAR, false); 
         }
     }
